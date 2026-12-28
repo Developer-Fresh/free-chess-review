@@ -12,6 +12,49 @@ import {
   formatEvalWhite
 } from "./lib/classifier.js";
 
+// ---------- Cross-environment storage & asset helpers (Chrome Extension + GitHub Pages) ----------
+const IS_EXTENSION = Boolean(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
+
+function getAssetUrl(relPath) {
+  if (IS_EXTENSION && chrome.runtime.getURL) {
+    return chrome.runtime.getURL(relPath);
+  }
+  return `./${relPath.replace(/^\/+/, "")}`;
+}
+
+async function getSavedSetting(key, fallback) {
+  if (IS_EXTENSION && chrome.storage?.sync) {
+    const res = await chrome.storage.sync.get({ [key]: fallback });
+    return res[key];
+  }
+  try {
+    const raw = localStorage.getItem(`fcr_${key}`);
+    return raw !== null ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function setSavedSetting(key, value) {
+  if (IS_EXTENSION && chrome.storage?.sync) {
+    chrome.storage.sync.set({ [key]: value });
+    return;
+  }
+  try {
+    localStorage.setItem(`fcr_${key}`, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+async function getStoredReviewGame(reviewId) {
+  if (IS_EXTENSION && chrome.storage?.local) {
+    const stored = await chrome.storage.local.get("reviewGames");
+    return stored?.reviewGames?.[reviewId] || null;
+  }
+  return null;
+}
+
 // ---------- DOM refs ----------
 const elWorkspace = document.getElementById("workspace");
 const elEmpty = document.getElementById("empty-state");
@@ -276,7 +319,7 @@ class StockfishEngine {
   init() {
     return new Promise((resolve, reject) => {
       try {
-        this.worker = new Worker(chrome.runtime.getURL("lib/stockfish-19-lite-single.js"));
+        this.worker = new Worker(getAssetUrl("lib/stockfish-19-lite-single.js"));
       } catch (err) {
         reject(err);
         return;
@@ -2027,13 +2070,13 @@ elBtnSound.addEventListener("click", () => {
 elBtnReanalyze.addEventListener("click", () => {
   if (!activePgn) return;
   const depth = Number(elDepthSelect.value) || 12;
-  chrome.storage.sync.set({ reviewDepth: depth });
+  setSavedSetting("reviewDepth", depth);
   runFullAnalysis(depth);
 });
 
 elDepthSelect.addEventListener("change", () => {
   const depth = Number(elDepthSelect.value) || 12;
-  chrome.storage.sync.set({ reviewDepth: depth });
+  setSavedSetting("reviewDepth", depth);
 });
 
 document.getElementById("btn-paste-new").addEventListener("click", () => {
@@ -2057,9 +2100,187 @@ document.getElementById("btn-load-pgn").addEventListener("click", () => {
     loadPgnGame(raw);
     runFullAnalysis(Number(elDepthSelect.value) || 12);
   } catch (err) {
-    alert(`Could not load PGN: ${err.message}`);
+    showLoadError(`Could not load PGN: ${err.message}`);
   }
 });
+
+function showLoadError(msg) {
+  const errEl = document.getElementById("load-error");
+  if (errEl) {
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  } else {
+    alert(msg);
+  }
+}
+
+function clearLoadError() {
+  const errEl = document.getElementById("load-error");
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.hidden = true;
+  }
+}
+
+// ---------- Mobile Web Helpers (Chess.com Username Lookup + .pgn File + Share Target) ----------
+function formatTimeClass(tc) {
+  if (!tc) return "";
+  return tc.charAt(0).toUpperCase() + tc.slice(1);
+}
+
+function formatGameDate(unixSec) {
+  if (!unixSec) return "";
+  const d = new Date(Number(unixSec) * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function getOutcomeForUser(game, usernameLower) {
+  const wName = (game?.white?.username || "").toLowerCase();
+  const isWhite = wName === usernameLower;
+  const result = isWhite ? game?.white?.result : game?.black?.result;
+  if (result === "win") return { code: "W", cls: "win" };
+  if (["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"].includes(result)) {
+    return { code: "D", cls: "draw" };
+  }
+  return { code: "L", cls: "loss" };
+}
+
+async function fetchRecentChessComGames(usernameRaw) {
+  const username = String(usernameRaw || "").trim().toLowerCase();
+  if (!/^[a-z0-9_-]{2,30}$/.test(username)) {
+    throw new Error("Please enter a valid Chess.com username.");
+  }
+
+  const now = new Date();
+  const months = [];
+  for (let i = 0; i < 2; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    months.push(`${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+
+  let games = [];
+  for (const ym of months) {
+    const res = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(username)}/games/${ym}`);
+    if (!res.ok) {
+      if (ym === months[0] && res.status === 404) throw new Error(`User "${username}" not found on Chess.com.`);
+      continue;
+    }
+    const data = await res.json();
+    if (Array.isArray(data?.games)) {
+      games = data.games.concat(games);
+    }
+    if (games.length >= 15) break;
+  }
+
+  const withPgn = games.filter((g) => g && g.pgn && g.pgn.trim().length > 10);
+  if (withPgn.length === 0) {
+    throw new Error(`No recent public games found for "${username}".`);
+  }
+
+  return withPgn.sort((a, b) => (b.end_time || 0) - (a.end_time || 0)).slice(0, 15);
+}
+
+function initWebExtras() {
+  const btnFetch = document.getElementById("btn-fetch-games");
+  const userInput = document.getElementById("chesscom-username");
+  const gamesList = document.getElementById("recent-games-list");
+  const fileInput = document.getElementById("pgn-file-input");
+
+  if (userInput) {
+    getSavedSetting("chesscomUser", "").then((saved) => {
+      if (saved) userInput.value = saved;
+    });
+  }
+
+  const runFetch = async () => {
+    if (!userInput || !gamesList || !btnFetch) return;
+    clearLoadError();
+    const u = userInput.value.trim();
+    if (!u) {
+      showLoadError("Enter your Chess.com username first.");
+      return;
+    }
+
+    btnFetch.disabled = true;
+    btnFetch.textContent = "Loading...";
+    gamesList.innerHTML = "";
+    gamesList.hidden = true;
+
+    try {
+      const games = await fetchRecentChessComGames(u);
+      setSavedSetting("chesscomUser", u);
+      const uLower = u.toLowerCase();
+
+      for (const g of games) {
+        const isWhite = (g.white?.username || "").toLowerCase() === uLower;
+        const opp = isWhite ? g.black : g.white;
+        const outcome = getOutcomeForUser(g, uLower);
+
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "recent-game-item";
+        row.innerHTML = `
+          <span class="rg-badge ${outcome.cls}">${outcome.code}</span>
+          <span class="rg-main">
+            <span class="rg-opp">vs ${opp?.username || "Opponent"}${opp?.rating ? ` (${opp.rating})` : ""}</span>
+            <span class="rg-meta">${formatTimeClass(g.time_class)} · ${isWhite ? "White" : "Black"} · ${formatGameDate(g.end_time)}</span>
+          </span>
+          <span class="rg-go">Review →</span>
+        `;
+        row.addEventListener("click", () => {
+          try {
+            loadPgnGame(g.pgn);
+            runFullAnalysis(Number(elDepthSelect.value) || 12);
+          } catch (err) {
+            showLoadError(`Could not parse game PGN: ${err.message}`);
+          }
+        });
+        gamesList.appendChild(row);
+      }
+
+      gamesList.hidden = false;
+    } catch (err) {
+      showLoadError(err?.message || "Could not load games from Chess.com.");
+    } finally {
+      btnFetch.disabled = false;
+      btnFetch.textContent = "Load Games";
+    }
+  };
+
+  if (btnFetch) btnFetch.addEventListener("click", runFetch);
+  if (userInput) {
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runFetch();
+      }
+    });
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      clearLoadError();
+      try {
+        const text = await file.text();
+        document.getElementById("pgn-input").value = text;
+        loadPgnGame(text);
+        runFullAnalysis(Number(elDepthSelect.value) || 12);
+      } catch (err) {
+        showLoadError(`Could not read .pgn file: ${err.message}`);
+      } finally {
+        fileInput.value = "";
+      }
+    });
+  }
+
+  // Register lightweight PWA service worker on HTTPS web hosts
+  if (!IS_EXTENSION && "serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+}
 
 document.getElementById("graph-wrap").addEventListener("click", (e) => {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -2110,16 +2331,16 @@ window.addEventListener("keydown", (e) => {
 
 // ---------- Startup ----------
 async function boot() {
-  const syncData = await chrome.storage.sync.get({ reviewDepth: 12 });
-  const savedDepth = Number(syncData.reviewDepth) || 12;
+  const savedDepth = Number(await getSavedSetting("reviewDepth", 12)) || 12;
   elDepthSelect.value = String([10, 12, 15].includes(savedDepth) ? savedDepth : 12);
+
+  initWebExtras();
 
   const params = new URLSearchParams(location.search);
   const reviewId = params.get("id");
 
   if (reviewId) {
-    const stored = await chrome.storage.local.get("reviewGames");
-    const entry = stored?.reviewGames?.[reviewId];
+    const entry = await getStoredReviewGame(reviewId);
     if (entry?.pgn) {
       try {
         loadPgnGame(entry.pgn);
@@ -2128,6 +2349,19 @@ async function boot() {
       } catch (err) {
         console.error("Failed to load stored PGN:", err);
       }
+    }
+  }
+
+  // Support Android Share Target / URL query (?pgn=... or ?text=...) on web
+  const sharedPgn = params.get("pgn") || params.get("text") || "";
+  if (sharedPgn && (sharedPgn.includes("1.") || sharedPgn.includes("[Event"))) {
+    try {
+      loadPgnGame(sharedPgn);
+      runFullAnalysis(Number(elDepthSelect.value) || 12);
+      return;
+    } catch {
+      const ta = document.getElementById("pgn-input");
+      if (ta) ta.value = sharedPgn;
     }
   }
 

@@ -1,0 +1,25 @@
+{
+  "name": "Free Chess Review",
+  "short_name": "ChessReview",
+  "description": "Free local Stockfish 19 game review for Chess.com games — works offline on mobile and desktop.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#262522",
+  "theme_color": "#1f1e1b",
+  "icons": [
+    {
+      "src": "icons/icon128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "text": "text"
+    }
+  }
+}

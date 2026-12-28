@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f1e1b" />
+  <meta name="description" content="Free local Stockfish 19 game review for Chess.com games — works on mobile and desktop directly in your browser. Zero servers, no sign-up." />
+  <title>Free Chess Review — Mobile &amp; Web</title>
+  <link rel="icon" type="image/png" href="icons/icon48.png" />
+  <link rel="apple-touch-icon" href="icons/icon128.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="review.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="Free Chess Review" />
+        <span class="brand-title">Free Chess Review</span>
+        <span class="opening-pill" id="opening-pill" hidden></span>
+      </div>
+      <div class="topbar-controls">
+        <select id="depth-select" class="depth-select" title="Stockfish analysis depth">
+          <option value="10">Fast (Depth 10)</option>
+          <option value="12" selected>Balanced (Depth 12)</option>
+          <option value="15">Deep (Depth 15)</option>
+        </select>
+        <button id="btn-reanalyze" class="top-btn primary" type="button">⟳ Analyze</button>
+        <button id="btn-sound" class="top-btn active" type="button" title="Toggle move sounds">🔊</button>
+        <button id="btn-paste-new" class="top-btn" type="button" title="Load another game">New</button>
+      </div>
+    </header>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <!-- 3-Column Desktop Layout / Mobile Stack: Board -> Stats Table -> Coach, Graph, Moves -->
+    <main class="workspace" id="workspace" hidden>
+      <aside class="left-col">
+        <div class="panel-section">
+          <div class="coach-card" id="coach-card">
+            <div class="coach-head">
+              <span class="badge-pill lg" id="coach-badge" style="background:#55524c;">•</span>
+              <div class="coach-title-wrap">
+                <div class="coach-title" id="coach-title">Game loaded</div>
+                <div class="coach-sub" id="coach-sub">Drag any piece to test moves, or tap →.</div>
+              </div>
+              <span class="eval-chip" id="coach-eval">0.0</span>
+            </div>
+            <div class="coach-best-row" id="coach-best-row" hidden>
+              <span id="coach-best-text"></span>
+              <button class="coach-best-btn" id="btn-preview-best" type="button">Show Best</button>
+            </div>
+            <div class="coach-mate-row" id="coach-mate-row" hidden>
+              <span class="mate-pill" id="mate-label">Mate in 5</span>
+              <div class="mate-actions">
+                <button class="coach-mate-btn" id="btn-show-mate" type="button">Show Mate</button>
+                <button class="coach-mate-btn nav" id="btn-mate-prev" type="button" hidden title="Previous mate step">◀</button>
+                <button class="coach-mate-btn nav" id="btn-mate-next" type="button" hidden title="Next mate step">Next ▶</button>
+                <button class="coach-mate-btn nav" id="btn-mate-auto" type="button" hidden title="Autoplay mate">⏯</button>
+                <button class="coach-mate-btn exit" id="btn-mate-exit" type="button" hidden>Exit</button>
+              </div>
+            </div>
+            <div class="coach-explore-row" id="coach-explore-row" hidden>
+              <span class="explore-pill" id="explore-label">What-If Line</span>
+              <div class="explore-actions">
+                <button class="coach-explore-btn" id="btn-explore-undo" type="button">← Undo</button>
+                <button class="coach-explore-btn exit" id="btn-explore-exit" type="button">Back to Game</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section graph-section">
+          <div class="section-mini-label">Advantage Graph</div>
+          <div class="graph-wrap" id="graph-wrap" title="Tap anywhere on the graph to jump to that move">
+            <svg id="eval-graph" viewBox="0 0 400 96" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="moves-scroll" id="moves-list"></div>
+      </aside>
+
+      <section class="board-col">
+        <div class="player-bar" id="player-top">
+          <div class="player-left">
+            <div class="player-avatar black" id="avatar-top">B</div>
+            <div>
+              <span class="player-name" id="name-top">Black</span>
+              <span class="player-rating" id="rating-top"></span>
+            </div>
+          </div>
+          <div class="player-clock" id="clock-top" hidden></div>
+        </div>
+
+        <div class="eval-bar-top" id="eval-bar-top" title="Evaluation (White advantage fills left-to-right)">
+          <div class="eval-bar-fill" id="eval-bar-fill"></div>
+          <div class="eval-bar-midline"></div>
+          <div class="eval-bar-score" id="eval-bar-score">0.0</div>
+        </div>
+
+        <div class="board-shell" id="board-shell">
+          <div class="board-grid" id="board-grid"></div>
+          <svg class="arrow-layer" id="arrow-layer" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+          <div class="promo-overlay" id="promo-overlay" hidden>
+            <div class="promo-box" id="promo-box"></div>
+          </div>
+        </div>
+
+        <div class="player-bar" id="player-bottom">
+          <div class="player-left">
+            <div class="player-avatar white" id="avatar-bottom">W</div>
+            <div>
+              <span class="player-name" id="name-bottom">White</span>
+              <span class="player-rating" id="rating-bottom"></span>
+            </div>
+          </div>
+          <div class="player-clock" id="clock-bottom" hidden></div>
+        </div>
+
+        <div class="transport">
+          <div class="transport-group">
+            <button class="ctrl-btn" id="btn-first" type="button" title="Start">⏮</button>
+            <button class="ctrl-btn wide" id="btn-prev" type="button" title="Previous move">◀</button>
+            <button class="ctrl-btn wide" id="btn-next" type="button" title="Next move">▶</button>
+            <button class="ctrl-btn" id="btn-last" type="button" title="End">⏭</button>
+          </div>
+          <div class="transport-group">
+            <button class="ctrl-btn" id="btn-autoplay" type="button" title="Autoplay">⏯ Play</button>
+            <button class="ctrl-btn" id="btn-flip" type="button" title="Flip board">⇅ Flip</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="right-col">
+        <div class="panel-section">
+          <div class="analysis-status">
+            <span><span class="status-dot busy" id="status-dot"></span><span id="status-text">Starting Stockfish 19...</span></span>
+            <span id="status-progress">0%</span>
+          </div>
+
+          <div class="stats-table">
+            <div class="st-row st-header">
+              <div class="st-label">Players</div>
+              <div class="st-player">
+                <div class="st-player-name" id="acc-label-white">White</div>
+                <div class="st-avatar white">W</div>
+              </div>
+              <div class="st-icon-col"></div>
+              <div class="st-player">
+                <div class="st-player-name" id="acc-label-black">Black</div>
+                <div class="st-avatar black">B</div>
+              </div>
+            </div>
+
+            <div class="st-row st-highlight">
+              <div class="st-label">Accuracy</div>
+              <div class="st-acc-pill white" id="acc-white">—</div>
+              <div class="st-icon-col"></div>
+              <div class="st-acc-pill black" id="acc-black">—</div>
+            </div>
+
+            <div class="st-row st-rating-row" title="Single-game performance estimate based on accuracy and opponent strength">
+              <div class="st-label">Game Rating</div>
+              <div class="st-elo-pill" id="elo-est-white">—</div>
+              <div class="st-icon-col"></div>
+              <div class="st-elo-pill" id="elo-est-black">—</div>
+            </div>
+
+            <div class="st-divider"></div>
+
+            <div class="counts-table" id="counts-grid"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Mobile-First Landing / Import Screen -->
+    <section class="empty-state web-landing" id="empty-state">
+      <div class="landing-hero">
+        <img src="icons/icon128.png" alt="Free Chess Review" class="landing-icon" />
+        <h1>Free Chess Review</h1>
+        <p>100% local Stockfish 19 analysis right on your phone or desktop. No sign-up, no server, no daily limits.</p>
+      </div>
+
+      <div class="load-error" id="load-error" hidden></div>
+
+      <!-- Method 1: Easiest on Mobile — Fetch Recent Games by Chess.com Username -->
+      <div class="import-card">
+        <div class="import-title">1. Import from Chess.com Username</div>
+        <div class="import-sub">Type your username once—tap any recent game to review instantly.</div>
+        <div class="username-row">
+          <input
+            type="text"
+            id="chesscom-username"
+            class="username-input"
+            placeholder="Chess.com username"
+            autocapitalize="none"
+            autocomplete="username"
+            spellcheck="false"
+          />
+          <button id="btn-fetch-games" class="top-btn primary" type="button">Load Games</button>
+        </div>
+        <div class="recent-games-list" id="recent-games-list" hidden></div>
+      </div>
+
+      <!-- Method 2: Paste PGN from the Chess.com App (Share -> PGN) -->
+      <div class="import-card">
+        <div class="import-title">2. Paste PGN</div>
+        <div class="import-sub">In the Chess.com app: open a game → <strong>Share</strong> → <strong>PGN</strong> → Copy &amp; paste below.</div>
+        <textarea
+          id="pgn-input"
+          class="pgn-paste-area"
+          placeholder="[Event &quot;Live Chess&quot;]&#10;[White &quot;Player 1&quot;]&#10;[Black &quot;Player 2&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"
+        ></textarea>
+        <div class="import-actions">
+          <button id="btn-load-pgn" class="top-btn primary" type="button">Review PGN</button>
+          <label class="top-btn file-btn">
+            Upload .pgn
+            <input type="file" id="pgn-file-input" accept=".pgn,text/plain" hidden />
+          </label>
+        </div>
+      </div>
+
+      <p class="landing-foot">
+        Unofficial tool (not affiliated with Chess.com). Runs locally via Stockfish.js 19 (GPLv3).
+        <a href="https://github.com/Developer-Fresh/free-chess-review" target="_blank" rel="noopener">GitHub &amp; Chrome/Edge Extension</a>
+      </p>
+    </section>
+  </div>
+
+  <script type="module" src="review.js"></script>
+</body>
+</html>
