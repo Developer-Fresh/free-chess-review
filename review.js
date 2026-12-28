@@ -40,6 +40,13 @@ const elCoachEval = document.getElementById("coach-eval");
 const elCoachBestRow = document.getElementById("coach-best-row");
 const elCoachBestText = document.getElementById("coach-best-text");
 const elBtnPreviewBest = document.getElementById("btn-preview-best");
+const elCoachMateRow = document.getElementById("coach-mate-row");
+const elMateLabel = document.getElementById("mate-label");
+const elBtnShowMate = document.getElementById("btn-show-mate");
+const elBtnMatePrev = document.getElementById("btn-mate-prev");
+const elBtnMateNext = document.getElementById("btn-mate-next");
+const elBtnMateAuto = document.getElementById("btn-mate-auto");
+const elBtnMateExit = document.getElementById("btn-mate-exit");
 const elCoachExploreRow = document.getElementById("coach-explore-row");
 const elExploreLabel = document.getElementById("explore-label");
 const elBtnExploreUndo = document.getElementById("btn-explore-undo");
@@ -76,6 +83,9 @@ let dragState = null; // { fromSq, ghostEl, startX, startY, moved }
 let exploreEngine = null;
 let exploreEvalRunId = 0;
 let pendingMoveAnim = null; // [{ from, to }] — consumed once by renderBoard()
+
+// Forced-checkmate step-through mode
+let mateState = null; // { baseFen, winner, mateIn, steps: [{fen, san, from, to, promotion, color, captured}], idx, loadingNext, fromExplore, autoTimer }
 
 // ---------- Audio (subtle Web Audio move sounds) ----------
 function playSound(kind = "move") {
@@ -293,7 +303,7 @@ class StockfishEngine {
           const depthMatch = line.match(/\bdepth\s+(\d+)/);
           const depth = depthMatch ? Number(depthMatch[1]) : 0;
           const scoreMatch = line.match(/\bscore\s+(cp|mate)\s+(-?\d+)/);
-          const pvMatch = line.match(/\bpv\s+([a-h1-8qrbn]+)/);
+          const pvMatch = line.match(/\bpv\s+([a-h1-8qrbn ]+)/);
 
           if (scoreMatch && depth >= 1) {
             const rawVal = Number(scoreMatch[2]);
@@ -301,16 +311,19 @@ class StockfishEngine {
             const whiteVal = this.currentTurn === "w" ? rawVal : -rawVal;
             const prev = this.lines[pvIdx];
             if (!prev || depth >= prev.depth) {
+              const pvMoves = pvMatch ? pvMatch[1].trim().split(/\s+/).filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)) : [];
               this.lines[pvIdx] = {
                 depth,
                 eval: { type: scoreMatch[1], value: whiteVal },
-                uci: pvMatch ? pvMatch[1] : null
+                uci: pvMoves[0] || null,
+                pv: pvMoves
               };
               if (pvIdx === 1 && this.onProgress && depth >= 4) {
                 this.onProgress({
                   depth,
                   eval: this.lines[1].eval,
-                  bestUci: this.lines[1].uci
+                  bestUci: this.lines[1].uci,
+                  pv: pvMoves
                 });
               }
             }
@@ -324,9 +337,12 @@ class StockfishEngine {
           const resolver = this.currentResolver;
           this.currentResolver = null;
           this.onProgress = null;
+          const line1 = this.lines[1];
+          const fallbackPv = bestMove ? [bestMove] : [];
           resolver({
-            bestUci: bestMove || this.lines[1]?.uci || null,
-            eval: this.lines[1]?.eval || { type: "cp", value: 0 },
+            bestUci: bestMove || line1?.uci || null,
+            pv: line1?.pv?.length ? line1.pv : fallbackPv,
+            eval: line1?.eval || { type: "cp", value: 0 },
             secondBestEval: this.lines[2]?.eval || null
           });
         }
@@ -428,6 +444,7 @@ async function runFullAnalysis(depth) {
   positions.forEach((p, idx) => {
     p.eval = idx === 0 ? { type: "cp", value: 20 } : null;
     p.bestUci = null;
+    p.pv = [];
     p.secondBestEval = null;
   });
 
@@ -483,6 +500,7 @@ async function runFullAnalysis(depth) {
 
     pos.eval = result.eval;
     pos.bestUci = result.bestUci;
+    pos.pv = result.pv || (result.bestUci ? [result.bestUci] : []);
     pos.secondBestEval = result.secondBestEval;
 
     // Classify the move that LED to position i
@@ -584,8 +602,251 @@ function updateClocks() {
   botClockEl.hidden = !botClock;
 }
 
+// ---------- Forced Checkmate Step-Through Helpers ----------
+function getCurrentMateSource() {
+  if (exploreActive && exploreIdx >= 0 && exploreStack[exploreIdx]) {
+    const e = exploreStack[exploreIdx];
+    if (e.isEvaluating) return null;
+    if (e.eval?.type === "mate" && Math.abs(e.eval.value) > 0 && !new Chess(e.fen).isCheckmate()) {
+      return {
+        fen: e.fen,
+        eval: e.eval,
+        pv: Array.isArray(e.pv) && e.pv.length ? e.pv : (e.bestUci ? [e.bestUci] : [])
+      };
+    }
+    return null;
+  }
+
+  const pos = positions[currentPly];
+  if (!pos || !pos.eval || pos.eval.type !== "mate" || Math.abs(pos.eval.value) === 0) return null;
+  if (new Chess(pos.fen).isCheckmate()) return null;
+  const pv = Array.isArray(pos.pv) && pos.pv.length ? pos.pv : (pos.bestUci ? [pos.bestUci] : []);
+  if (pv.length === 0) return null;
+  return { fen: pos.fen, eval: pos.eval, pv };
+}
+
+function buildStepsFromPv(startFen, uciList) {
+  const c = new Chess(startFen);
+  const steps = [];
+  for (const uci of uciList) {
+    if (!uci || uci.length < 4) break;
+    try {
+      const mv = c.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4] || undefined
+      });
+      if (!mv) break;
+      steps.push({
+        fen: c.fen(),
+        san: mv.san,
+        from: mv.from,
+        to: mv.to,
+        promotion: mv.promotion || "",
+        color: mv.color,
+        captured: mv.captured || ""
+      });
+      if (c.isCheckmate()) break;
+    } catch {
+      break;
+    }
+  }
+  return steps;
+}
+
+function stopMateAuto() {
+  if (mateState?.autoTimer) {
+    clearInterval(mateState.autoTimer);
+    mateState.autoTimer = null;
+  }
+  elBtnMateAuto.textContent = "⏯";
+}
+
+function exitMateMode(rerender = true) {
+  if (!mateState) return;
+  stopMateAuto();
+  mateState = null;
+  clearSelection();
+  if (rerender) {
+    renderBoard();
+    renderCoach();
+    updateTransportButtons();
+  }
+}
+
+function enterMateMode() {
+  const src = getCurrentMateSource();
+  if (!src) return;
+  stopAutoplay();
+  clearSelection();
+  previewBestMove = false;
+
+  const steps = buildStepsFromPv(src.fen, src.pv);
+  if (steps.length === 0) return;
+
+  mateState = {
+    baseFen: src.fen,
+    baseEval: src.eval,
+    winner: src.eval.value > 0 ? "White" : "Black",
+    mateIn: Math.abs(src.eval.value),
+    steps,
+    idx: -1, // -1 = starting position, showing golden arrow for steps[0]
+    loadingNext: false,
+    autoTimer: null
+  };
+
+  renderBoard();
+  renderCoach();
+  updateTransportButtons();
+}
+
+function isMateSequenceFinished() {
+  if (!mateState || mateState.idx < 0) return false;
+  const cur = mateState.steps[mateState.idx];
+  return Boolean(cur && cur.san.includes("#"));
+}
+
+async function extendMateLineIfNeeded() {
+  if (!mateState || mateState.loadingNext) return false;
+  const lastFen = mateState.idx >= 0 ? mateState.steps[mateState.idx].fen : mateState.baseFen;
+  if (new Chess(lastFen).isCheckmate()) return false;
+
+  mateState.loadingNext = true;
+  renderCoach();
+
+  if (!exploreEngine) {
+    exploreEngine = new StockfishEngine();
+    try {
+      await exploreEngine.init();
+    } catch {
+      if (mateState) mateState.loadingNext = false;
+      renderCoach();
+      return false;
+    }
+  }
+
+  const target = mateState;
+  const res = await exploreEngine.evaluate(lastFen, Math.min(Number(elDepthSelect.value) || 12, 14));
+  if (mateState !== target || !res) return false;
+
+  target.loadingNext = false;
+  const extraPv = Array.isArray(res.pv) && res.pv.length ? res.pv : (res.bestUci ? [res.bestUci] : []);
+  const newSteps = buildStepsFromPv(lastFen, extraPv);
+  if (newSteps.length > 0) {
+    target.steps.push(...newSteps);
+    return true;
+  }
+  renderCoach();
+  return false;
+}
+
+async function stepMateNext() {
+  if (!mateState) return;
+  if (isMateSequenceFinished()) {
+    stopMateAuto();
+    return;
+  }
+
+  if (mateState.idx + 1 >= mateState.steps.length) {
+    const extended = await extendMateLineIfNeeded();
+    if (!extended || !mateState) {
+      stopMateAuto();
+      return;
+    }
+  }
+
+  mateState.idx++;
+  const step = mateState.steps[mateState.idx];
+  clearSelection();
+  queueMoveAnimation(step);
+
+  if (step.san.includes("+") || step.san.includes("#")) playSound("check");
+  else if (step.captured) playSound("capture");
+  else playSound("move");
+
+  if (step.san.includes("#")) stopMateAuto();
+
+  renderBoard();
+  renderCoach();
+  updateTransportButtons();
+}
+
+function stepMatePrev() {
+  if (!mateState || mateState.idx < 0) return;
+  stopMateAuto();
+  const undone = mateState.steps[mateState.idx];
+  mateState.idx--;
+  clearSelection();
+  if (undone) pendingMoveAnim = [{ from: undone.to, to: undone.from }];
+  renderBoard();
+  renderCoach();
+  updateTransportButtons();
+}
+
+function toggleMateAuto() {
+  if (!mateState) return;
+  if (mateState.autoTimer) {
+    stopMateAuto();
+    return;
+  }
+  if (isMateSequenceFinished()) {
+    mateState.idx = -1;
+    renderBoard();
+    renderCoach();
+  }
+  elBtnMateAuto.textContent = "⏸";
+  stepMateNext();
+  mateState.autoTimer = setInterval(() => {
+    if (!mateState || isMateSequenceFinished()) {
+      stopMateAuto();
+      return;
+    }
+    stepMateNext();
+  }, 850);
+}
+
+function syncMateRowUI() {
+  if (mateState) {
+    elCoachMateRow.hidden = false;
+    elBtnShowMate.hidden = true;
+    elBtnMatePrev.hidden = false;
+    elBtnMateNext.hidden = false;
+    elBtnMateAuto.hidden = false;
+    elBtnMateExit.hidden = false;
+    elBtnMatePrev.disabled = mateState.idx < 0;
+    const finished = isMateSequenceFinished();
+    elBtnMateNext.disabled = finished || mateState.loadingNext;
+    elBtnMateAuto.disabled = mateState.loadingNext;
+    const totalShown = mateState.steps.length;
+    elMateLabel.textContent = finished
+      ? `Checkmate! (${mateState.winner})`
+      : mateState.loadingNext
+        ? "Finding next move..."
+        : `M${mateState.mateIn} · ${mateState.idx + 1}/${totalShown}`;
+    return;
+  }
+
+  const src = getCurrentMateSource();
+  if (src) {
+    const winner = src.eval.value > 0 ? "White" : "Black";
+    const count = Math.abs(src.eval.value);
+    elCoachMateRow.hidden = false;
+    elMateLabel.textContent = `Mate in ${count} (${winner})`;
+    elBtnShowMate.hidden = false;
+    elBtnMatePrev.hidden = true;
+    elBtnMateNext.hidden = true;
+    elBtnMateAuto.hidden = true;
+    elBtnMateExit.hidden = true;
+  } else {
+    elCoachMateRow.hidden = true;
+  }
+}
+
 // ---------- Interactive What-If Exploration Helpers ----------
 function getCurrentDisplayFen() {
+  if (mateState) {
+    return mateState.idx >= 0 ? mateState.steps[mateState.idx].fen : mateState.baseFen;
+  }
   if (exploreActive && exploreIdx >= 0 && exploreStack[exploreIdx]) {
     return exploreStack[exploreIdx].fen;
   }
@@ -607,6 +868,14 @@ function getCurrentDisplayFen() {
 }
 
 function getCurrentEval() {
+  if (mateState) {
+    if (isMateSequenceFinished()) {
+      return { type: "mate", value: mateState.winner === "White" ? 1 : -1 };
+    }
+    const remainingPlies = Math.max(1, mateState.steps.length - (mateState.idx + 1));
+    const movesLeft = Math.ceil(remainingPlies / 2);
+    return { type: "mate", value: mateState.winner === "White" ? movesLeft : -movesLeft };
+  }
   if (exploreActive && exploreIdx >= 0 && exploreStack[exploreIdx]) {
     return exploreStack[exploreIdx].eval || positions[exploreBranchPly]?.eval || { type: "cp", value: 0 };
   }
@@ -755,6 +1024,30 @@ async function tryPlayUserMove(fromSq, toSq, skipAnimation = false) {
   stopAutoplay();
   clearSelection();
 
+  // If inside Mate Line mode and user plays the exact next mate move, advance smoothly!
+  if (mateState) {
+    const nextStep = mateState.steps[mateState.idx + 1];
+    if (
+      nextStep &&
+      nextStep.from === mv.from &&
+      nextStep.to === mv.to &&
+      (nextStep.promotion || "") === (mv.promotion || "")
+    ) {
+      mateState.idx++;
+      if (!skipAnimation) queueMoveAnimation(nextStep);
+      if (nextStep.san.includes("+") || nextStep.san.includes("#")) playSound("check");
+      else if (nextStep.captured) playSound("capture");
+      else playSound("move");
+      if (nextStep.san.includes("#")) stopMateAuto();
+      renderBoard();
+      renderCoach();
+      updateTransportButtons();
+      return true;
+    }
+    // User chose a different move — leave Mate Line mode and explore freely
+    exitMateMode(false);
+  }
+
   // If NOT exploring and user plays the exact main-line next move, simply advance!
   if (!exploreActive && !previewBestMove && currentPly < moves.length) {
     const nextMain = moves[currentPly];
@@ -876,6 +1169,7 @@ async function evaluateExploreEntry(entry) {
   entry.eval = res.eval;
   entry.evalDepth = targetDepth;
   entry.bestUci = res.bestUci;
+  entry.pv = res.pv || (res.bestUci ? [res.bestUci] : []);
   entry.bestSan = uciToSan(entry.fen, res.bestUci);
   entry.isEvaluating = false;
 
@@ -1112,15 +1406,17 @@ function drawArrow(svgEl, fromSq, toSq, color, opacity = 0.85, strokeWidth = 18)
 }
 
 function renderBoard() {
-  const exploreEntry = exploreActive && exploreIdx >= 0 ? exploreStack[exploreIdx] : null;
-  const activeMove = !exploreActive && currentPly > 0 ? moves[currentPly - 1] : null;
+  const mateCurStep = mateState && mateState.idx >= 0 ? mateState.steps[mateState.idx] : null;
+  const mateNextStep = mateState && mateState.idx + 1 < mateState.steps.length ? mateState.steps[mateState.idx + 1] : null;
+  const exploreEntry = !mateState && exploreActive && exploreIdx >= 0 ? exploreStack[exploreIdx] : null;
+  const activeMove = !mateState && !exploreActive && currentPly > 0 ? moves[currentPly - 1] : null;
 
   // Determine exact position to display
   let displayFen = getCurrentDisplayFen();
   let previewFrom = null;
   let previewTo = null;
 
-  if (!exploreActive && previewBestMove && activeMove?.bestUci) {
+  if (!mateState && !exploreActive && previewBestMove && activeMove?.bestUci) {
     try {
       const c = new Chess(activeMove.fenBefore);
       const bestMv = c.move({
@@ -1157,7 +1453,9 @@ function renderBoard() {
       sqDiv.className = `square ${isLight ? "light" : "dark"}`;
       sqDiv.dataset.sq = sqName;
 
-      if (exploreEntry && (sqName === exploreEntry.from || sqName === exploreEntry.to)) {
+      if (mateCurStep && (sqName === mateCurStep.from || sqName === mateCurStep.to)) {
+        sqDiv.classList.add("last-move");
+      } else if (exploreEntry && (sqName === exploreEntry.from || sqName === exploreEntry.to)) {
         sqDiv.classList.add("last-move");
       } else if (previewFrom && (sqName === previewFrom || sqName === previewTo)) {
         sqDiv.classList.add("last-move", "best-preview");
@@ -1205,7 +1503,7 @@ function renderBoard() {
       }
 
       // On-board classification badge icon (main game moves)
-      if (!exploreActive && !previewFrom && activeMove && sqName === activeMove.to && activeMove.classification) {
+      if (!mateState && !exploreActive && !previewFrom && activeMove && sqName === activeMove.to && activeMove.classification) {
         const meta = CLASS_META[activeMove.classification];
         if (meta) {
           const badge = document.createElement("div");
@@ -1217,13 +1515,61 @@ function renderBoard() {
         }
       }
 
+      // King outcome badges for checkmate, stalemate, draw, or final game result (resign/timeout/draw)
+      if (pieceObj && pieceObj.type === "k") {
+        let outcome = null; // "win" | "mate-loss" | "loss" | "draw"
+        if (chess.isCheckmate()) {
+          outcome = pieceObj.color === turn ? "mate-loss" : "win";
+        } else if (
+          chess.isStalemate() ||
+          chess.isInsufficientMaterial() ||
+          chess.isDraw()
+        ) {
+          outcome = "draw";
+        } else if (
+          !mateState &&
+          !exploreActive &&
+          !previewFrom &&
+          currentPly === moves.length &&
+          moves.length > 0
+        ) {
+          if (gameMeta.result === "1-0") outcome = pieceObj.color === "w" ? "win" : "loss";
+          else if (gameMeta.result === "0-1") outcome = pieceObj.color === "b" ? "win" : "loss";
+          else if (gameMeta.result === "1/2-1/2") outcome = "draw";
+        }
+
+        if (outcome) {
+          const kBadge = document.createElement("div");
+          kBadge.className = `board-badge king-outcome king-${outcome}`;
+          if (outcome === "win") {
+            kBadge.title = "Winner";
+            kBadge.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18L4.5 7l4.5 4 3-6 3 6 4.5-4L21 18H3zm1 2h16v2H4v-2z"/></svg>`;
+          } else if (outcome === "mate-loss") {
+            kBadge.title = "Checkmated";
+            kBadge.textContent = "#";
+          } else if (outcome === "loss") {
+            kBadge.title = "Lost";
+            kBadge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`;
+          } else {
+            kBadge.title = chess.isStalemate() ? "Stalemate" : "Draw";
+            kBadge.textContent = "½";
+          }
+          sqDiv.appendChild(kBadge);
+        }
+      }
+
       elBoardGrid.appendChild(sqDiv);
     }
   }
 
   // Draw crisp arrows (only after evaluation has completely settled — zero jumping!)
   elArrowLayer.innerHTML = "";
-  if (exploreEntry) {
+  if (mateState) {
+    // Golden arrow pointing straight to the next move in the forced checkmate!
+    if (mateNextStep) {
+      drawArrow(elArrowLayer, mateNextStep.from, mateNextStep.to, "#f7c631", 0.94, 20);
+    }
+  } else if (exploreEntry) {
     if (!exploreEntry.isEvaluating && exploreEntry.bestUci && exploreEntry.bestUci.length >= 4) {
       drawArrow(elArrowLayer, exploreEntry.bestUci.slice(0, 2), exploreEntry.bestUci.slice(2, 4), "#81b64c", 0.9, 18);
     }
@@ -1289,6 +1635,37 @@ function updateAccuracyAndCounts() {
 }
 
 function renderCoach() {
+  if (mateState) {
+    const finished = isMateSequenceFinished();
+    const nextStep = mateState.steps[mateState.idx + 1];
+    elCoachBadge.style.background = finished ? "#81b64c" : "#f7c631";
+    elCoachBadge.style.color = finished ? "#fff" : "#1f1e1b";
+    elCoachBadge.textContent = finished ? "#" : "M";
+    elCoachEval.textContent = formatEvalWhite(getCurrentEval());
+
+    if (finished) {
+      elCoachTitle.textContent = `Checkmate! ${mateState.winner} wins`;
+      elCoachTitle.style.color = "#81b64c";
+      elCoachSub.textContent = `Forced mate completed in ${mateState.steps.length} plies.`;
+    } else if (nextStep) {
+      const mover = nextStep.color === "w" ? "White" : "Black";
+      elCoachTitle.textContent = `Mate in ${mateState.mateIn} · ${mover} to play`;
+      elCoachTitle.style.color = "#fde68a";
+      elCoachSub.textContent = `Follow the arrow: ${mover} plays ${nextStep.san} (or drag the piece).`;
+    } else {
+      elCoachTitle.textContent = `Mate in ${mateState.mateIn}`;
+      elCoachTitle.style.color = "#fde68a";
+      elCoachSub.textContent = mateState.loadingNext ? "Calculating continuation..." : "Click Next to continue.";
+    }
+    elCoachBestRow.hidden = true;
+    elCoachBestText.textContent = "";
+    elCoachExploreRow.hidden = true;
+    syncMateRowUI();
+    return;
+  }
+
+  elCoachBadge.style.color = "#ffffff";
+
   if (exploreActive && exploreIdx >= 0 && exploreStack[exploreIdx]) {
     const e = exploreStack[exploreIdx];
     const mover = e.color === "w" ? "White" : "Black";
@@ -1314,6 +1691,7 @@ function renderCoach() {
     elCoachExploreRow.hidden = false;
     const plyLine = exploreStack.slice(0, exploreIdx + 1).map((x) => x.san).join(" ");
     elExploreLabel.textContent = `Line: ${plyLine}`;
+    syncMateRowUI();
     return;
   }
 
@@ -1328,6 +1706,7 @@ function renderCoach() {
     elCoachEval.textContent = formatEvalWhite(positions[0]?.eval);
     elCoachBestRow.hidden = true;
     elCoachBestText.textContent = "";
+    syncMateRowUI();
     return;
   }
 
@@ -1342,6 +1721,7 @@ function renderCoach() {
     elCoachTitle.style.color = "";
     elCoachSub.textContent = "Evaluating move with Stockfish 19...";
     elCoachBestRow.hidden = true;
+    syncMateRowUI();
     return;
   }
 
@@ -1371,6 +1751,7 @@ function renderCoach() {
     elCoachBestRow.hidden = true;
     elCoachBestText.textContent = "";
   }
+  syncMateRowUI();
 }
 
 function renderMoveList() {
@@ -1471,6 +1852,7 @@ function renderGraph() {
 
 // ---------- Navigation & Controls ----------
 function goToPly(targetPly, silent = false, animate = true) {
+  exitMateMode(false);
   if (exploreActive) {
     exploreEvalRunId++;
     if (exploreEngine) exploreEngine.cancelSearch();
@@ -1511,6 +1893,13 @@ function goToPly(targetPly, silent = false, animate = true) {
 }
 
 function updateTransportButtons() {
+  if (mateState) {
+    document.getElementById("btn-first").disabled = false;
+    document.getElementById("btn-prev").disabled = mateState.idx < 0;
+    document.getElementById("btn-next").disabled = isMateSequenceFinished() || mateState.loadingNext;
+    document.getElementById("btn-last").disabled = isMateSequenceFinished();
+    return;
+  }
   if (exploreActive) {
     document.getElementById("btn-first").disabled = false;
     document.getElementById("btn-prev").disabled = false;
@@ -1555,20 +1944,29 @@ window.addEventListener("pointerup", handleWindowPointerUp);
 window.addEventListener("pointercancel", handleWindowPointerUp);
 elBtnExploreUndo.addEventListener("click", stepExploreUndo);
 elBtnExploreExit.addEventListener("click", exitExploreMode);
+elBtnShowMate.addEventListener("click", enterMateMode);
+elBtnMatePrev.addEventListener("click", stepMatePrev);
+elBtnMateNext.addEventListener("click", stepMateNext);
+elBtnMateAuto.addEventListener("click", toggleMateAuto);
+elBtnMateExit.addEventListener("click", () => exitMateMode(true));
 
 document.getElementById("btn-first").addEventListener("click", () => {
   stopAutoplay();
-  if (exploreActive) exitExploreMode();
+  if (mateState) exitMateMode(true);
+  else if (exploreActive) exitExploreMode();
   else goToPly(0);
 });
 document.getElementById("btn-prev").addEventListener("click", () => {
   stopAutoplay();
-  if (exploreActive) stepExploreUndo();
+  if (mateState) stepMatePrev();
+  else if (exploreActive) stepExploreUndo();
   else goToPly(currentPly - 1);
 });
 document.getElementById("btn-next").addEventListener("click", () => {
   stopAutoplay();
-  if (exploreActive) {
+  if (mateState) {
+    stepMateNext();
+  } else if (exploreActive) {
     if (exploreIdx < exploreStack.length - 1) {
       exploreIdx++;
       clearSelection();
@@ -1583,7 +1981,14 @@ document.getElementById("btn-next").addEventListener("click", () => {
 });
 document.getElementById("btn-last").addEventListener("click", () => {
   stopAutoplay();
-  if (exploreActive) {
+  if (mateState) {
+    stopMateAuto();
+    mateState.idx = mateState.steps.length - 1;
+    clearSelection();
+    renderBoard();
+    renderCoach();
+    updateTransportButtons();
+  } else if (exploreActive) {
     exploreIdx = exploreStack.length - 1;
     clearSelection();
     renderBoard();
@@ -1633,6 +2038,7 @@ elDepthSelect.addEventListener("change", () => {
 
 document.getElementById("btn-paste-new").addEventListener("click", () => {
   stopAutoplay();
+  exitMateMode(false);
   if (engineWorker) engineWorker.stop();
   if (exploreEngine) { exploreEngine.stop(); exploreEngine = null; }
   exploreActive = false;
@@ -1665,20 +2071,25 @@ document.getElementById("graph-wrap").addEventListener("click", (e) => {
 
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || elWorkspace.hidden) return;
-  if (e.key === "Escape" && exploreActive) { e.preventDefault(); exitExploreMode(); }
+  if (e.key === "Escape" && mateState) { e.preventDefault(); exitMateMode(true); }
+  else if (e.key === "Escape" && exploreActive) { e.preventDefault(); exitExploreMode(); }
   else if (e.key === "ArrowLeft") {
     e.preventDefault();
     stopAutoplay();
-    if (exploreActive) stepExploreUndo();
+    if (mateState) stepMatePrev();
+    else if (exploreActive) stepExploreUndo();
     else goToPly(currentPly - 1);
   }
   else if (e.key === "ArrowRight") {
     e.preventDefault();
     stopAutoplay();
-    if (exploreActive) {
+    if (mateState) {
+      stepMateNext();
+    } else if (exploreActive) {
       if (exploreIdx < exploreStack.length - 1) {
         exploreIdx++;
         clearSelection();
+        queueMoveAnimation(exploreStack[exploreIdx]);
         renderBoard();
         renderCoach();
         updateTransportButtons();
@@ -1690,7 +2101,11 @@ window.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowUp" || e.key === "Home") { e.preventDefault(); stopAutoplay(); goToPly(0); }
   else if (e.key === "ArrowDown" || e.key === "End") { e.preventDefault(); stopAutoplay(); goToPly(moves.length); }
   else if (e.key === "f" || e.key === "F") { flipped = !flipped; renderPlayerBars(); renderBoard(); }
-  else if (e.key === " ") { e.preventDefault(); toggleAutoplay(); }
+  else if (e.key === " ") {
+    e.preventDefault();
+    if (mateState) toggleMateAuto();
+    else toggleAutoplay();
+  }
 });
 
 // ---------- Startup ----------

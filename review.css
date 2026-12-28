@@ -615,6 +615,35 @@ body {
   height: 66%;
 }
 
+/* King end-of-game badges (Checkmate / Winner / Stalemate / Draw) */
+.board-badge.king-outcome {
+  width: 38%;
+  height: 38%;
+  min-width: 19px;
+  min-height: 19px;
+  font-size: 13px;
+  font-weight: 900;
+  border-width: 2px;
+  z-index: 7;
+}
+
+.board-badge.king-win {
+  background: #81b64c;
+  color: #ffffff;
+}
+
+.board-badge.king-mate-loss,
+.board-badge.king-loss {
+  background: #ca3431;
+  color: #ffffff;
+}
+
+.board-badge.king-draw {
+  background: #7b7770;
+  color: #ffffff;
+  font-size: 12.5px;
+}
+
 @keyframes badgePop {
   from {
     transform: scale(0.4);
@@ -763,6 +792,103 @@ body {
 
 .coach-best-btn:hover {
   background: rgba(129, 182, 76, 0.28);
+}
+
+/* Forced Checkmate "Show Mate" banner & high-contrast CTA button */
+.coach-mate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1.5px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  animation: mateRowPop 0.2s ease-out;
+}
+
+@keyframes mateRowPop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mate-pill {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #fef9c3;
+  white-space: nowrap;
+}
+
+.mate-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.coach-mate-btn {
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+  color: #1c1917;
+  border-radius: 7px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #a16207;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.coach-mate-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.coach-mate-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #a16207;
+}
+
+.coach-mate-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.coach-mate-btn.nav {
+  background: var(--bg-elev);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text);
+  padding: 5px 9px;
+  font-size: 12px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.coach-mate-btn.nav:hover:not(:disabled) {
+  background: #3d3b37;
+}
+
+.coach-mate-btn.exit {
+  background: rgba(202, 52, 49, 0.24);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fee2e2;
+  padding: 5px 9px;
+  font-size: 12px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.coach-mate-btn.exit:hover {
+  background: rgba(202, 52, 49, 0.38);
 }
 
 .coach-explore-row {
