@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "Free Chess Review — Unofficial for Chess.com",
+  "version": "1.1.0",
+  "description": "Unofficial free local Stockfish 19 game review for Chess.com, plus optional 1-click Lichess & Chessigma buttons.",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Free Chess Review Settings",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "tabs",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://www.chess.com/*",
+    "https://api.chess.com/*",
+    "https://lichess.org/*",
+    "https://www.chessigma.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon32.png",
+        "icons/icon48.png"
+      ],
+      "matches": [
+        "https://www.chess.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "content-chess.js"
+      ],
+      "css": [
+        "content-chess.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://lichess.org/paste*"
+      ],
+      "js": [
+        "content-lichess.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

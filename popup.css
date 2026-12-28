@@ -1,0 +1,265 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 320px;
+  background: #14171a;
+  color: #f3f4f6;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+}
+
+.container {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.title-wrap h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.title-wrap p {
+  margin: 1px 0 0;
+  font-size: 11.5px;
+  color: #9ca3af;
+}
+
+.card {
+  background: #1d2227;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9ca3af;
+  margin-bottom: 8px;
+}
+
+.quick-actions {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.quick-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.action-btn {
+  flex: 1;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.action-btn:hover {
+  filter: brightness(1.1);
+}
+
+.action-btn:active {
+  transform: translateY(1px);
+}
+
+.action-btn.freereview {
+  flex: 1.4;
+  background: linear-gradient(180deg, #8cc64e 0%, #6da136 100%);
+}
+
+.action-btn.lichess {
+  background: linear-gradient(180deg, #3f4b56 0%, #2b333b 100%);
+}
+
+.action-btn.chessigma {
+  background: linear-gradient(180deg, #10b981 0%, #0d9488 100%);
+}
+
+.status-text {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #a7f3d0;
+  min-height: 0;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #14171a;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.segmented.seg-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.seg-opt {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.seg-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seg-opt span {
+  width: 100%;
+  text-align: center;
+  padding: 6px 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ca3af;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.seg-opt input:checked + span {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.toggle-row.compact {
+  margin-bottom: 10px;
+}
+
+.toggle-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.toggle-sub {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 1px;
+}
+
+.toggle-row input[type="checkbox"] {
+  appearance: none;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: #374151;
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.toggle-row input[type="checkbox"]:checked {
+  background: #10b981;
+}
+
+.toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(15px);
+}
+
+.advanced summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d1d5db;
+  cursor: pointer;
+  user-select: none;
+}
+
+.adv-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.field label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #d1d5db;
+  margin-bottom: 4px;
+}
+
+.field input {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #14171a;
+  color: #f9fafb;
+  font-size: 12px;
+  outline: none;
+}
+
+.field input:focus {
+  border-color: #10b981;
+}
+
+.hint {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: #9ca3af;
+  line-height: 1.35;
+}
+
+.footer {
+  text-align: center;
+  font-size: 11px;
+  color: #6b7280;
+  padding-top: 2px;
+}

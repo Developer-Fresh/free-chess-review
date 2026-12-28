@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Chess Review Settings</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <img src="icons/icon48.png" alt="Free Chess Review" class="logo" />
+      <div class="title-wrap">
+        <h1>Free Chess Review</h1>
+        <p>Local Stockfish 19 · Lichess · Chessigma</p>
+      </div>
+    </header>
+
+    <section class="card quick-actions" id="quick-actions" hidden>
+      <div class="section-label">Current Game Detected</div>
+      <div class="quick-btns">
+        <button id="btn-now-review" class="action-btn freereview" type="button">Local Review</button>
+        <button id="btn-now-lichess" class="action-btn lichess" type="button">Lichess</button>
+        <button id="btn-now-chessigma" class="action-btn chessigma" type="button">Sigma</button>
+      </div>
+      <div class="status-text" id="quick-status"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-label">Inline Buttons on Chess.com</div>
+      <div class="segmented seg-4" role="radiogroup" aria-label="Button mode">
+        <label class="seg-opt">
+          <input type="radio" name="mode" value="freereview" />
+          <span>Review</span>
+        </label>
+        <label class="seg-opt">
+          <input type="radio" name="mode" value="all" />
+          <span>All 3</span>
+        </label>
+        <label class="seg-opt">
+          <input type="radio" name="mode" value="lichess" />
+          <span>Lichess</span>
+        </label>
+        <label class="seg-opt">
+          <input type="radio" name="mode" value="chessigma" />
+          <span>Sigma</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card toggles">
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title">Auto-request Lichess analysis</div>
+          <div class="toggle-sub">Requires being logged into Lichess</div>
+        </div>
+        <input type="checkbox" id="lichessRequestAnalysis" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title">Buttons in game archive rows</div>
+          <div class="toggle-sub">Analyze past games in 1 click from history</div>
+        </div>
+        <input type="checkbox" id="showArchiveButtons" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title">Floating fallback pill</div>
+          <div class="toggle-sub">Shows corner button if Chess.com UI changes</div>
+        </div>
+        <input type="checkbox" id="showFloatingFallback" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title">Open tab in background</div>
+          <div class="toggle-sub">Keep focus on Chess.com after clicking</div>
+        </div>
+        <input type="checkbox" id="openInBackground" />
+      </label>
+    </section>
+
+    <details class="card advanced">
+      <summary>Advanced: Lichess API import (optional)</summary>
+      <div class="adv-body">
+        <label class="toggle-row compact">
+          <div>
+            <div class="toggle-title">Use direct Lichess API</div>
+            <div class="toggle-sub">Faster, skips /paste form (no auto-analysis checkbox)</div>
+          </div>
+          <input type="checkbox" id="useLichessApi" />
+        </label>
+
+        <div class="field">
+          <label for="lichessToken">Personal API Token (optional)</label>
+          <input
+            type="password"
+            id="lichessToken"
+            placeholder="lip_..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="hint">Stored locally in Chrome sync storage. Leave blank to use zero-setup auto-import.</div>
+        </div>
+      </div>
+    </details>
+
+    <footer class="footer">
+      <span id="save-indicator">Settings saved automatically</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

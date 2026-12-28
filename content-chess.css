@@ -1,0 +1,280 @@
+/* FreeReview: Chess.com to Lichess & Chessigma */
+
+.fr-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  z-index: 10;
+  flex: 0 0 auto;
+}
+
+.fr-action-group.fr-compact {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  width: auto;
+  gap: 4px;
+  margin: 0 0 0 6px;
+  vertical-align: middle;
+}
+
+.fr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  user-select: none;
+}
+
+.fr-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.fr-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.fr-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.fr-btn-freereview {
+  background: linear-gradient(180deg, #3c3a37 0%, #2f2d2a 100%);
+  border: 1px solid rgba(129, 182, 76, 0.58);
+  color: #f4f3ef;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  flex: 0 0 auto;
+  width: auto;
+  height: 34px;
+  padding: 0 15px;
+  font-size: 13px;
+  gap: 7px;
+  border-radius: 7px;
+}
+
+.fr-btn-freereview:hover:not(:disabled) {
+  background: linear-gradient(180deg, #474440 0%, #373531 100%);
+  border-color: rgba(129, 182, 76, 0.85);
+}
+
+.fr-btn-sm.fr-btn-freereview {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 5px;
+  border-radius: 5px;
+}
+
+.fr-floating-dock .fr-btn-freereview {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+.fr-ext-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.fr-btn-sm .fr-ext-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.fr-floating-dock .fr-ext-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.fr-btn-freereview .fr-btn-icon {
+  width: auto;
+  height: auto;
+}
+
+.fr-btn-lichess {
+  background: linear-gradient(180deg, #3f4b56 0%, #2b333b 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.fr-btn-lichess:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4b5966 0%, #333d47 100%);
+}
+
+.fr-btn-chessigma {
+  background: linear-gradient(180deg, #10b981 0%, #0d9488 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.fr-btn-chessigma:hover:not(:disabled) {
+  background: linear-gradient(180deg, #14c98e 0%, #0f9f92 100%);
+}
+
+.fr-btn-sm {
+  flex: 0 0 auto;
+  min-width: max-content;
+  height: 24px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+}
+
+.fr-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.fr-btn-sm .fr-btn-icon {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+}
+
+.fr-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: fr-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.fr-btn-sm .fr-spinner {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+}
+
+@keyframes fr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Floating fallback pill when Chess.com's layout hides our inline anchor */
+.fr-floating-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  z-index: 2147483000;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.fr-floating-dock .fr-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+/* Hide Chess.com share modal during silent fallback PGN extraction */
+body.fr-stealth-modal .share-menu-modal,
+body.fr-stealth-modal .ui_modal-component,
+body.fr-stealth-modal .ui_outside-close-component,
+body.fr-stealth-modal .cc-modal-component,
+body.fr-stealth-modal [role="dialog"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+/* Toast notifications */
+.fr-toast-container {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 2147483600;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.fr-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 440px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(20, 24, 28, 0.96);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.fr-toast.fr-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.fr-toast-success {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.fr-toast-error {
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.fr-toast-info {
+  border-color: rgba(96, 165, 250, 0.5);
+}

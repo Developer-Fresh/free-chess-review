@@ -1,0 +1,8 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Build artifacts (optional: keep releases on GitHub Releases instead of git history)
+dist/*.zip
