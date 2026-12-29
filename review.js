@@ -86,6 +86,7 @@ const elBtnPreviewBest = document.getElementById("btn-preview-best");
 const elCoachMateRow = document.getElementById("coach-mate-row");
 const elMateLabel = document.getElementById("mate-label");
 const elBtnShowMate = document.getElementById("btn-show-mate");
+const elBtnEvalShowMate = document.getElementById("btn-eval-show-mate");
 const elBtnMatePrev = document.getElementById("btn-mate-prev");
 const elBtnMateNext = document.getElementById("btn-mate-next");
 const elBtnMateAuto = document.getElementById("btn-mate-auto");
@@ -866,6 +867,11 @@ function syncMateRowUI() {
       : mateState.loadingNext
         ? "Finding next move..."
         : `M${mateState.mateIn} · ${mateState.idx + 1}/${totalShown}`;
+    if (elBtnEvalShowMate) {
+      elBtnEvalShowMate.hidden = false;
+      elBtnEvalShowMate.textContent = "Exit Mate";
+      elBtnEvalShowMate.classList.add("exit");
+    }
     return;
   }
 
@@ -880,8 +886,17 @@ function syncMateRowUI() {
     elBtnMateNext.hidden = true;
     elBtnMateAuto.hidden = true;
     elBtnMateExit.hidden = true;
+    if (elBtnEvalShowMate) {
+      elBtnEvalShowMate.hidden = false;
+      elBtnEvalShowMate.textContent = `Show M${count}`;
+      elBtnEvalShowMate.classList.remove("exit");
+    }
   } else {
     elCoachMateRow.hidden = true;
+    if (elBtnEvalShowMate) {
+      elBtnEvalShowMate.hidden = true;
+      elBtnEvalShowMate.classList.remove("exit");
+    }
   }
 }
 
@@ -1988,6 +2003,12 @@ window.addEventListener("pointercancel", handleWindowPointerUp);
 elBtnExploreUndo.addEventListener("click", stepExploreUndo);
 elBtnExploreExit.addEventListener("click", exitExploreMode);
 elBtnShowMate.addEventListener("click", enterMateMode);
+if (elBtnEvalShowMate) {
+  elBtnEvalShowMate.addEventListener("click", () => {
+    if (mateState) exitMateMode(true);
+    else enterMateMode();
+  });
+}
 elBtnMatePrev.addEventListener("click", stepMatePrev);
 elBtnMateNext.addEventListener("click", stepMateNext);
 elBtnMateAuto.addEventListener("click", toggleMateAuto);

@@ -1,5 +1,5 @@
 // Minimal offline cache for Free Chess Review (GitHub Pages PWA)
-const CACHE_NAME = "fcr-web-v2";
+const CACHE_NAME = "fcr-web-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
